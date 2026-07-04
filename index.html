@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>实时期末成绩表</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f8fb;
+      --panel: #ffffff;
+      --text: #18212f;
+      --muted: #637083;
+      --line: #d9e0ea;
+      --brand: #246bfe;
+      --brand-dark: #164fc5;
+      --danger: #c83333;
+      --ok: #0f7b50;
+      --warn: #9a6500;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    }
+
+    header {
+      padding: 26px 32px 18px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .subtle {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    main {
+      width: min(1520px, 100%);
+      margin: 0 auto;
+      padding: 22px 24px 36px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .status {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+      padding: 4px 10px;
+    }
+
+    .connected {
+      color: var(--ok);
+    }
+
+    .disconnected {
+      color: var(--danger);
+    }
+
+    button {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--panel);
+      color: var(--text);
+      cursor: pointer;
+      font: inherit;
+      min-height: 38px;
+      padding: 8px 13px;
+    }
+
+    button.primary {
+      border-color: var(--brand);
+      background: var(--brand);
+      color: white;
+    }
+
+    button.primary:hover {
+      background: var(--brand-dark);
+    }
+
+    button.danger {
+      color: var(--danger);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .notice {
+      margin-bottom: 16px;
+      border: 1px solid #f1d18b;
+      border-radius: 8px;
+      background: #fff8e8;
+      color: var(--warn);
+      padding: 12px 14px;
+      line-height: 1.5;
+    }
+
+    .table-wrap {
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+    }
+
+    table {
+      width: 100%;
+      min-width: 1450px;
+      border-collapse: collapse;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid var(--line);
+      padding: 9px 8px;
+      text-align: left;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #eef3fa;
+      color: #273449;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    input,
+    select {
+      width: 100%;
+      min-width: 74px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--text);
+      font: inherit;
+      padding: 8px 9px;
+    }
+
+    input[type="number"] {
+      min-width: 72px;
+    }
+
+    input:invalid {
+      border-color: var(--danger);
+      outline-color: var(--danger);
+    }
+
+    input:disabled,
+    select:disabled {
+      background: #eef1f5;
+      color: #8792a2;
+      cursor: not-allowed;
+    }
+
+    .name-input {
+      min-width: 120px;
+    }
+
+    .id-input {
+      min-width: 130px;
+    }
+
+    .score-cell {
+      min-width: 76px;
+    }
+
+    .computed {
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+    }
+
+    .pass {
+      color: var(--ok);
+    }
+
+    .fail {
+      color: var(--danger);
+    }
+
+    .hidden-score {
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .empty {
+      padding: 32px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    @media (max-width: 720px) {
+      header {
+        padding: 22px 18px 14px;
+      }
+
+      main {
+        padding: 16px 12px 28px;
+      }
+
+      h1 {
+        font-size: 24px;
+      }
+
+      .toolbar,
+      .actions {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>实时期末成绩表</h1>
+    <p class="subtle">同一个链接打开的人会实时同步表格。每位同学可选择自己的成绩公开或隐藏。</p>
+  </header>
+
+  <main>
+    <section class="notice">
+      临时实时版使用公开同步服务，适合课堂测试和短期收集。隐藏成绩只是在普通页面界面上不显示；如果需要严格隐私和长期保存，需要登录系统或数据库权限控制。
+    </section>
+
+    <section class="toolbar" aria-label="成绩表操作">
+      <div class="status">
+        <span class="pill" id="connectionStatus">连接中...</span>
+        <span class="pill" id="summary">已同步 0 名同学</span>
+        <span class="pill" id="myId"></span>
+      </div>
+      <div class="actions">
+        <button class="primary" type="button" id="addRow">添加我的成绩</button>
+        <button type="button" id="exportCsv">导出可见 CSV</button>
+      </div>
+    </section>
+
+    <section class="table-wrap" aria-label="实时期末成绩表">
+      <table>
+        <thead>
+          <tr>
+            <th>姓名</th>
+            <th>学号</th>
+            <th>是否公开</th>
+            <th>mth008</th>
+            <th>mth016（二选一）</th>
+            <th>mth024（二选一）</th>
+            <th>phy005</th>
+            <th>cct008</th>
+            <th>cct010</th>
+            <th>lif001</th>
+            <th>xpu002</th>
+            <th>cct012</th>
+            <th>eap045</th>
+            <th>总分</th>
+            <th>加权平均分</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="gradeBody"></tbody>
+      </table>
+      <div class="empty" id="emptyState">还没有同学记录，点击“添加我的成绩”开始录入。</div>
+    </section>
+  </main>
+
+  <script type="module">
+    import * as Y from "https://esm.sh/yjs@13.6.27";
+    import { WebsocketProvider } from "https://esm.sh/y-websocket@2.1.0";
+
+    const subjects = [
+      "mth008",
+      "mth016",
+      "mth024",
+      "phy005",
+      "cct008",
+      "cct010",
+      "lif001",
+      "xpu002",
+      "cct012",
+      "eap045"
+    ];
+
+    const credits = {
+      mth008: 2.5,
+      mth016: 2.5,
+      mth024: 2.5,
+      phy005: 2.5,
+      cct008: 2.5,
+      cct010: 2.5,
+      lif001: 2.5,
+      xpu002: 0,
+      cct012: 0,
+      eap045: 20
+    };
+
+    const roomName = "wangyinhao-final-grade-collector-v2";
+    const clientIdKey = "gradeCollectorClientId";
+    const clientId = getOrCreateClientId();
+    const ydoc = new Y.Doc();
+    const provider = new WebsocketProvider("wss://demos.yjs.dev", roomName, ydoc);
+    const records = ydoc.getMap("records");
+
+    const tbody = document.querySelector("#gradeBody");
+    const summary = document.querySelector("#summary");
+    const emptyState = document.querySelector("#emptyState");
+    const connectionStatus = document.querySelector("#connectionStatus");
+    const myId = document.querySelector("#myId");
+
+    myId.textContent = `我的设备: ${clientId.slice(0, 8)}`;
+
+    provider.on("status", (event) => {
+      connectionStatus.textContent = event.status === "connected" ? "实时连接已建立" : "实时连接断开";
+      connectionStatus.classList.toggle("connected", event.status === "connected");
+      connectionStatus.classList.toggle("disconnected", event.status !== "connected");
+    });
+
+    records.observe(renderTable);
+
+    document.querySelector("#addRow").addEventListener("click", addMyRecord);
+    document.querySelector("#exportCsv").addEventListener("click", exportCsv);
+
+    function getOrCreateClientId() {
+      const existing = localStorage.getItem(clientIdKey);
+      if (existing) {
+        return existing;
+      }
+      const value = crypto.randomUUID();
+      localStorage.setItem(clientIdKey, value);
+      return value;
+    }
+
+    function createEmptyRecord() {
+      return {
+        id: crypto.randomUUID(),
+        ownerId: clientId,
+        name: "",
+        studentId: "",
+        visible: true,
+        scores: Object.fromEntries(subjects.map((subject) => [subject, ""])),
+        updatedAt: Date.now()
+      };
+    }
+
+    function addMyRecord() {
+      const record = createEmptyRecord();
+      records.set(record.id, record);
+      renderTable();
+    }
+
+    function saveRecord(record) {
+      records.set(record.id, {
+        ...record,
+        updatedAt: Date.now()
+      });
+    }
+
+    function createInput(value, options = {}) {
+      const input = document.createElement("input");
+      input.type = options.type || "text";
+      input.value = value ?? "";
+      input.className = options.className || "";
+      input.disabled = Boolean(options.disabled);
+      input.placeholder = options.placeholder || "";
+
+      if (input.type === "number") {
+        input.min = "0";
+        input.max = "100";
+        input.step = "0.1";
+        input.placeholder = "0-100";
+      }
+
+      return input;
+    }
+
+    function renderTable() {
+      const existingRows = Array.from(records.values()).sort((a, b) => {
+        return (a.updatedAt || 0) - (b.updatedAt || 0);
+      });
+
+      tbody.innerHTML = "";
+
+      for (const record of existingRows) {
+        tbody.appendChild(createRow(record));
+      }
+
+      summary.textContent = `已同步 ${existingRows.length} 名同学`;
+      emptyState.hidden = existingRows.length > 0;
+    }
+
+    function createRow(record) {
+      const isMine = record.ownerId === clientId;
+      const canSeeScores = isMine || record.visible;
+      const tr = document.createElement("tr");
+
+      tr.appendChild(cell(createInput(record.name, {
+        className: "name-input",
+        disabled: !isMine,
+        placeholder: "姓名"
+      }), (input) => {
+        record.name = input.value;
+        saveRecord(record);
+      }));
+
+      tr.appendChild(cell(createInput(record.studentId, {
+        className: "id-input",
+        disabled: !isMine,
+        placeholder: "学号"
+      }), (input) => {
+        record.studentId = input.value;
+        saveRecord(record);
+      }));
+
+      tr.appendChild(createVisibilityCell(record, isMine));
+
+      for (const subject of subjects) {
+        const td = document.createElement("td");
+        td.className = "score-cell";
+
+        if (!canSeeScores) {
+          td.innerHTML = '<span class="hidden-score">已隐藏</span>';
+        } else {
+          const input = createInput(record.scores?.[subject] || "", {
+            type: "number",
+            disabled: !isMine
+          });
+          input.dataset.subject = subject;
+          input.disabled = input.disabled || isExcludedByChoice(record, subject);
+          input.addEventListener("input", () => {
+            record.scores[subject] = input.value;
+            normalizeExclusiveSubjects(record);
+            saveRecord(record);
+          });
+          td.appendChild(input);
+        }
+
+        tr.appendChild(td);
+      }
+
+      const stats = calculateStats(record, canSeeScores);
+      const totalTd = document.createElement("td");
+      totalTd.className = "computed";
+      totalTd.textContent = canSeeScores ? stats.total.toFixed(1) : "已隐藏";
+      tr.appendChild(totalTd);
+
+      const averageTd = document.createElement("td");
+      averageTd.className = "computed";
+      averageTd.textContent = canSeeScores ? stats.average.toFixed(1) : "已隐藏";
+      averageTd.classList.toggle("pass", canSeeScores && stats.average >= 60);
+      averageTd.classList.toggle("fail", canSeeScores && stats.average < 60);
+      tr.appendChild(averageTd);
+
+      const actionTd = document.createElement("td");
+      if (isMine) {
+        const removeButton = document.createElement("button");
+        removeButton.className = "danger";
+        removeButton.type = "button";
+        removeButton.textContent = "删除";
+        removeButton.addEventListener("click", () => records.delete(record.id));
+        actionTd.appendChild(removeButton);
+      } else {
+        actionTd.textContent = "只读";
+      }
+      tr.appendChild(actionTd);
+
+      return tr;
+    }
+
+    function cell(input, onInput) {
+      const td = document.createElement("td");
+      input.addEventListener("input", () => onInput(input));
+      td.appendChild(input);
+      return td;
+    }
+
+    function createVisibilityCell(record, isMine) {
+      const td = document.createElement("td");
+      const select = document.createElement("select");
+      select.disabled = !isMine;
+      select.innerHTML = `
+        <option value="public">公开</option>
+        <option value="private">隐藏</option>
+      `;
+      select.value = record.visible ? "public" : "private";
+      select.addEventListener("change", () => {
+        record.visible = select.value === "public";
+        saveRecord(record);
+      });
+      td.appendChild(select);
+      return td;
+    }
+
+    function normalizeExclusiveSubjects(record) {
+      const scores = record.scores || {};
+      const hasMth016 = String(scores.mth016 || "").trim() !== "";
+      const hasMth024 = String(scores.mth024 || "").trim() !== "";
+
+      if (hasMth016 && hasMth024) {
+        scores.mth024 = "";
+      }
+    }
+
+    function isExcludedByChoice(record, subject) {
+      const scores = record.scores || {};
+      if (subject === "mth016") {
+        return String(scores.mth024 || "").trim() !== "";
+      }
+      if (subject === "mth024") {
+        return String(scores.mth016 || "").trim() !== "";
+      }
+      return false;
+    }
+
+    function calculateStats(record, canSeeScores) {
+      if (!canSeeScores) {
+        return { total: 0, average: 0 };
+      }
+
+      const scores = record.scores || {};
+      const values = subjects.map((subject) => {
+        if (isExcludedByChoice(record, subject)) {
+          return 0;
+        }
+        const value = Number(scores[subject]);
+        return Number.isFinite(value) ? value : 0;
+      });
+      const total = values.reduce((sum, value) => sum + value, 0);
+      const totalCredits = subjects.reduce((sum, subject) => {
+        return isExcludedByChoice(record, subject) ? sum : sum + credits[subject];
+      }, 0);
+      const weightedTotal = subjects.reduce((sum, subject, index) => {
+        return sum + values[index] * credits[subject];
+      }, 0);
+      const average = totalCredits > 0 ? weightedTotal / totalCredits : 0;
+
+      return { total, average };
+    }
+
+    function getVisibleRows() {
+      return Array.from(records.values()).map((record) => {
+        const canSeeScores = record.ownerId === clientId || record.visible;
+        const stats = calculateStats(record, canSeeScores);
+        const row = {
+          name: record.name || "",
+          studentId: record.studentId || "",
+          visible: record.visible ? "公开" : "隐藏"
+        };
+
+        for (const subject of subjects) {
+          row[subject] = canSeeScores && !isExcludedByChoice(record, subject)
+            ? record.scores?.[subject] || ""
+            : "";
+        }
+
+        row.total = canSeeScores ? stats.total.toFixed(1) : "";
+        row.average = canSeeScores ? stats.average.toFixed(1) : "";
+        return row;
+      });
+    }
+
+    function escapeCsv(value) {
+      const text = String(value ?? "");
+      if (/[",\n]/.test(text)) {
+        return `"${text.replaceAll('"', '""')}"`;
+      }
+      return text;
+    }
+
+    function exportCsv() {
+      const headers = ["姓名", "学号", "是否公开", ...subjects, "总分", "加权平均分"];
+      const keys = ["name", "studentId", "visible", ...subjects, "total", "average"];
+      const rows = getVisibleRows();
+      const csvLines = [
+        headers.map(escapeCsv).join(","),
+        ...rows.map((row) => keys.map((key) => escapeCsv(row[key])).join(","))
+      ];
+
+      const blob = new Blob(["\ufeff" + csvLines.join("\n")], {
+        type: "text/csv;charset=utf-8"
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "realtime_final_grades.csv";
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    renderTable();
+  </script>
+</body>
+</html>
